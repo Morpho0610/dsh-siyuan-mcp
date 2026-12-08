@@ -1,0 +1,267 @@
+window.__ModuleLoader__.load({
+  id: 'dsh-siyuan-mcp',
+  factory(require) {
+    const React = require('react')
+    const h = React.createElement
+
+    /** Row id doubles as the settings namespace. */
+    const NAMESPACE = 'siyuan'
+    /** Bundle-level configuration is keyed by the bundle package name. */
+    const BUNDLE_KEY = 'dsh-siyuan-mcp'
+
+    const text = {
+      serverTitle: '思源服务器',
+      hostLabel: 'IP / 主机名',
+      hostPlaceholder: '172.20.58.35',
+      portLabel: '端口',
+      portPlaceholder: '6806',
+      keyTitle: '思源 API Token',
+      keyHint: '粘贴「设置 → 关于 → API token」中的值。已保存的值不回显，重新输入即可更换。',
+      keyPlaceholder: 'Token',
+      agentsTitle: '插件使用约定（AGENTS.md）',
+      agentsHint: '填写后作为系统提示注入，用来约束模型使用思源工具时的行为；留空不生效。',
+      guideTitle: '内置思源指南',
+      guideHint: '注入系统提示的思源使用规范。精简版只保留影响文档结构与排版的规则；完整版含工具用法。',
+      guideOff: '不开',
+      guideBrief: '精简版',
+      guideFull: '完整版',
+      agentsPlaceholder: '例如：\n- 删除文档前必须先列出受影响的文档并征得我同意\n- 新建文档统一放在「其他」笔记本下',
+      forbidTitle: '完全禁止删除',
+      forbidOn: '已开启：所有删除类操作直接拒绝',
+      forbidOff: '已关闭：删除前会拦截一次，需要你在对话里确认',
+      save: '保存',
+      saving: '保存中…',
+      saved: '已保存',
+      refused: '保存被拒绝，请刷新后重试',
+      badPort: '端口需要 1–65535 之间的整数',
+      unavailable: '此配置当前不可写',
+      loading: '读取中…',
+      summaryHard: '删除保护：完全禁止',
+      summaryAsk: '删除保护：需确认',
+    }
+
+    const styles = {
+      page: { display: 'flex', flexDirection: 'column', gap: '18px', maxWidth: '560px' },
+      block: { display: 'flex', flexDirection: 'column', gap: '6px' },
+      title: { fontSize: '13px', fontWeight: 600, color: 'inherit', margin: 0 },
+      hint: { fontSize: '12px', opacity: 0.7, lineHeight: 1.5, margin: 0 },
+      rowInline: { display: 'flex', alignItems: 'center', gap: '10px' },
+      fieldRow: { display: 'flex', alignItems: 'flex-end', gap: '10px' },
+      field: { display: 'flex', flexDirection: 'column', gap: '4px' },
+      label: { fontSize: '12px', opacity: 0.8 },
+      input: {
+        font: 'inherit', fontSize: '13px', color: 'inherit', background: 'transparent',
+        border: '1px solid rgba(127, 127, 127, 0.4)', borderRadius: '7px',
+        padding: '6px 9px', outline: 'none', width: '100%', boxSizing: 'border-box',
+      },
+      button: {
+        font: 'inherit', fontSize: '12px', color: 'inherit', background: 'transparent',
+        border: '1px solid rgba(127, 127, 127, 0.4)', borderRadius: '7px',
+        padding: '6px 14px', cursor: 'pointer',
+      },
+      pill: (active) => ({
+        font: 'inherit', fontSize: '12px', color: 'inherit', cursor: 'pointer',
+        padding: '5px 14px', borderRadius: '999px',
+        border: `1px solid ${active ? '#2f8f4e' : 'rgba(127, 127, 127, 0.4)'}`,
+        background: active ? 'rgba(47, 143, 78, 0.14)' : 'transparent',
+      }),
+      textarea: {
+        font: 'inherit', fontSize: '13px', color: 'inherit', background: 'transparent',
+        border: '1px solid rgba(127, 127, 127, 0.4)', borderRadius: '7px',
+        padding: '8px 9px', outline: 'none', width: '100%', boxSizing: 'border-box',
+        minHeight: '120px', resize: 'vertical', lineHeight: 1.5,
+      },
+      note: { fontSize: '12px', opacity: 0.75, minHeight: '16px', margin: 0 },
+      switch: (on) => ({
+        width: '38px', height: '22px', borderRadius: '11px', border: 'none', padding: '2px',
+        cursor: 'pointer', background: on ? '#b6413a' : 'rgba(127, 127, 127, 0.45)',
+        display: 'flex', alignItems: 'center', justifyContent: on ? 'flex-end' : 'flex-start',
+      }),
+      knob: { width: '18px', height: '18px', borderRadius: '50%', background: '#fff' },
+    }
+
+    /** Subscribe to one configuration form's snapshot. */
+    function useSnapshot(form) {
+      const subscribe = React.useCallback((listener) => form.subscribe(listener), [form])
+      const snapshot = React.useCallback(() => form.getSnapshot(), [form])
+      return React.useSyncExternalStore(subscribe, snapshot)
+    }
+
+    /**
+     * Row page on the Plugins screen: endpoint, token, and delete protection.
+     * @param props - the slot props plus the injected configuration form.
+     */
+    function RowSettings(props) {
+      // The page passes its own `form` prop; keep ours under a distinct name.
+      const form = props.configForm
+      if (form === undefined) {
+        return h('p', { style: styles.hint }, '配置暂不可用：设置命名空间未暴露')
+      }
+      const snapshot = useSnapshot(form)
+      const [draft, setDraft] = React.useState(null)
+      const [busy, setBusy] = React.useState('')
+      const [note, setNote] = React.useState('')
+
+      if (props.view === 'summary') {
+        return h('span', null, snapshot.value?.forbidDelete === true ? text.summaryHard : text.summaryAsk)
+      }
+      if (snapshot.status === 'loading') {
+        return h('p', { style: styles.hint }, text.loading)
+      }
+
+      const value = snapshot.value ?? {}
+      const baseHost = typeof value.host === 'string' ? value.host : ''
+      const basePort = value.port === undefined ? '' : String(value.port)
+      const host = draft?.host ?? baseHost
+      const port = draft?.port ?? basePort
+      const key = draft?.key ?? ''
+      const baseAgents = typeof value.agentsMd === 'string' ? value.agentsMd : ''
+      const agents = draft?.agents ?? baseAgents
+      const forbid = value.forbidDelete === true
+      const guideLevel = typeof value.guideLevel === 'string' ? value.guideLevel : 'brief'
+      const disabled = !snapshot.writable || busy !== ''
+
+      const edit = (field, next) => {
+        setDraft(current => ({ host, port, key, agents, ...(current ?? {}), [field]: next }))
+        setNote('')
+      }
+
+      const toggle = async (next) => {
+        setBusy('switch')
+        setNote('')
+        try {
+          const ok = await form.set('forbidDelete', next)
+          if (!ok) setNote(text.refused)
+        } catch (error) {
+          setNote(String(error?.message ?? error))
+        } finally {
+          setBusy('')
+        }
+      }
+
+      const setGuide = async (next) => {
+        setBusy('guide')
+        setNote('')
+        try {
+          const ok = await form.set('guideLevel', next)
+          if (!ok) setNote(text.refused)
+        } catch (error) {
+          setNote(String(error?.message ?? error))
+        } finally {
+          setBusy('')
+        }
+      }
+
+      const save = async () => {
+        const portNumber = Number(port)
+        if (port !== '' && (!Number.isInteger(portNumber) || portNumber < 1 || portNumber > 65535)) {
+          setNote(text.badPort)
+          return
+        }
+        setBusy('save')
+        setNote('')
+        try {
+          let ok = true
+          if (host.trim() !== baseHost) ok = await form.set('host', host.trim())
+          if (ok && port !== basePort) ok = await form.set('port', portNumber)
+          if (ok && key.trim().length > 0) ok = await form.set('apiKey', key.trim())
+          if (ok && agents !== baseAgents) ok = await form.set('agentsMd', agents)
+          if (ok) {
+            setDraft(null)
+            setNote(text.saved)
+          } else {
+            setNote(text.refused)
+          }
+        } catch (error) {
+          setNote(String(error?.message ?? error))
+        } finally {
+          setBusy('')
+        }
+      }
+
+      const dirty = host !== baseHost || port !== basePort || key.trim().length > 0 || agents !== baseAgents
+
+      return h('div', { style: styles.page },
+        h('div', { style: styles.block },
+          h('p', { style: styles.title }, text.serverTitle),
+          h('div', { style: styles.fieldRow },
+            h('div', { style: { ...styles.field, flex: '1 1 auto' } },
+              h('label', { style: styles.label, htmlFor: 'sy-host' }, text.hostLabel),
+              h('input', {
+                id: 'sy-host', style: styles.input, value: host, disabled,
+                placeholder: text.hostPlaceholder, spellCheck: false,
+                onChange: event => edit('host', event.target.value),
+              }),
+            ),
+            h('div', { style: { ...styles.field, width: '110px' } },
+              h('label', { style: styles.label, htmlFor: 'sy-port' }, text.portLabel),
+              h('input', {
+                id: 'sy-port', style: styles.input, value: port, disabled, inputMode: 'numeric',
+                placeholder: text.portPlaceholder,
+                onChange: event => edit('port', event.target.value.replace(/[^0-9]/g, '')),
+              }),
+            ),
+          ),
+        ),
+        h('div', { style: styles.block },
+          h('p', { style: styles.title }, text.keyTitle),
+          h('p', { style: styles.hint }, text.keyHint),
+          h('input', {
+            style: styles.input, type: 'password', autoComplete: 'off', spellCheck: false,
+            placeholder: text.keyPlaceholder, value: key, disabled,
+            onChange: event => edit('key', event.target.value),
+          }),
+        ),
+        h('div', { style: styles.block },
+          h('p', { style: styles.title }, text.agentsTitle),
+          h('p', { style: styles.hint }, text.agentsHint),
+          h('textarea', {
+            style: styles.textarea, rows: 6, value: agents, disabled, spellCheck: false,
+            placeholder: text.agentsPlaceholder,
+            onChange: event => edit('agents', event.target.value),
+          }),
+        ),
+        h('div', { style: styles.block },
+          h('p', { style: styles.title }, text.guideTitle),
+          h('p', { style: styles.hint }, text.guideHint),
+          h('div', { style: styles.rowInline },
+            [['off', text.guideOff], ['brief', text.guideBrief], ['full', text.guideFull]].map(([value, label]) =>
+              h('button', {
+                key: value, type: 'button', disabled, 'aria-pressed': guideLevel === value,
+                style: styles.pill(guideLevel === value),
+                onClick: () => { void setGuide(value) },
+              }, label)),
+          ),
+        ),
+        h('div', { style: styles.block },
+          h('p', { style: styles.title }, text.forbidTitle),
+          h('div', { style: styles.rowInline },
+            h('button', {
+              type: 'button', role: 'switch', 'aria-checked': forbid, 'aria-label': text.forbidTitle,
+              disabled, style: styles.switch(forbid), onClick: () => { void toggle(!forbid) },
+            }, h('span', { style: styles.knob })),
+            h('p', { style: { ...styles.hint, margin: 0 } }, forbid ? text.forbidOn : text.forbidOff),
+          ),
+        ),
+        h('div', { style: styles.rowInline },
+          h('button', {
+            type: 'button', style: styles.button, disabled: disabled || !dirty,
+            onClick: () => { void save() },
+          }, busy === 'save' ? text.saving : text.save),
+          h('p', { style: styles.note }, snapshot.writable ? note : text.unavailable),
+        ),
+      )
+    }
+
+    return {
+      inject: ['slots', 'configForms'],
+      apply(ctx) {
+        ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
+          name: 'plugins.bundle.config',
+          key: BUNDLE_KEY,
+          inject: () => ({ configForm: ctx.configForms.get(NAMESPACE) }),
+        }, RowSettings))
+      },
+    }
+  },
+})

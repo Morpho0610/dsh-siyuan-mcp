@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "思源笔记MCP",
+    "description": "通过 MCP 连接思源笔记：可配置服务器 IP/端口、API Token、删除保护、使用约定（AGENTS.md），并选择内置思源指南（不开/精简/完整）。"
+  }
+}

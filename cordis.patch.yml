@@ -1,0 +1,10 @@
+# SiYuan MCP connection plus delete protection, all configured from one row.
+# Example values only: set your own server host/port and API token after install.
+- insert:
+    - id: siyuan
+      name: 'dsh-siyuan-mcp'
+      config:
+        host: 127.0.0.1
+        port: 6806
+        apiKey: ''
+        forbidDelete: false

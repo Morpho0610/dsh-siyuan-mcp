@@ -1,0 +1,64 @@
+# dsh-siyuan-mcp
+
+思源笔记（SiYuan）的 DSH 插件：通过 MCP 连接思源内核，在插件配置页管理服务器地址、API Token 与删除保护，并内置一份面向模型的思源使用指南。
+
+## 功能
+
+- **MCP 连接**：按配置的 IP / 端口挂载思源 MCP 端点，工具名形如 `mcp__siyuan__*`。
+- **Token 管理**：配置页粘贴思源 API Token，写入 DSH 凭据库（`SIYUAN_MCP_TOKEN`），MCP 连接从凭据库读取，换 Token 自动重连。
+- **删除保护**（两档）：
+  - 默认「二次确认」：删除类调用第一次被拦下，用户在对话里回复确认后，重试**同一工具 + 同一动作 + 完全相同参数**放行一次。
+  - 开启「完全禁止删除」：所有删除类调用直接拒绝。
+  - 覆盖 `document.delete`、`notebook.remove`、`block.delete`、`database.item_remove`、`asset.clean`、`repo.purge` 等 13 类操作。
+- **使用约定（AGENTS.md）**：配置页可写一段本插件专用约定，作为系统提示注入。
+- **内置思源指南**：`guide.js` 内置使用规范，三档可选——不开 / 精简版（约 250 tokens）/ 完整版（约 1.2k tokens）。不依赖工作空间里是否有思源用户指南。
+
+## 安装
+
+1. 把本仓库放到插件目录，例如：
+
+   ```bash
+   git clone https://github.com/Morpho0610/dsh-siyuan-mcp.git /opt/dsh-plugins/dsh-siyuan-mcp
+   ```
+
+2. 在 DSH 里安装并启用（任选其一）：
+   - Web 界面：**插件 → 添加插件**，填绝对路径 `/opt/dsh-plugins/dsh-siyuan-mcp`
+   - 命令行：`dsh plugin --profile web add /opt/dsh-plugins/dsh-siyuan-mcp`
+
+3. 打开 **插件 → 思源笔记MCP**，填写服务器 IP / 端口与 API Token，保存。
+
+## 依赖说明
+
+`package.json` 的 `files` 原本包含 vendored 的 `node_modules`（`@deepseek-ai/schemastery`、`@deepseek-ai/cosmokit`、`@standard-schema/spec`），便于离线运行。本仓库**不提交 `node_modules`**，克隆后需要自行提供这些依赖，例如：
+
+```bash
+cd /opt/dsh-plugins/dsh-siyuan-mcp
+npm install --omit=dev @deepseek-ai/schemastery
+```
+
+或从任意已安装 DSH 的 profile 目录复制对应包到本插件 `node_modules/` 下。
+
+## 配置项
+
+| 字段 | 默认 | 说明 |
+|---|---|---|
+| `host` | `127.0.0.1` | 思源服务器 IP 或主机名 |
+| `port` | `6806` | 思源服务端口 |
+| `apiKey` | 空 | 思源 API Token（设置 → 关于 → API token） |
+| `forbidDelete` | `false` | 开=完全禁止删除；关=删除前二次确认 |
+| `agentsMd` | 空 | 本插件使用约定，作为系统提示注入 |
+| `guideLevel` | `brief` | 内置思源指南：`off` / `brief` / `full` |
+
+仓库中的 `cordis.patch.yml` 只放示例值（`127.0.0.1`、空 Token），安装后请在配置页填写真实值，不要把 Token 提交回仓库。
+
+## 目录结构
+
+```
+.
+├── index.js          # Host 半：MCP 挂载、凭据同步、删除守卫、提示注入
+├── client.js         # 浏览器半：插件卡片页的配置表单
+├── guide.js          # 内置思源使用指南（精简版 + 完整版）
+├── cordis.patch.yml  # bundle 行定义（示例配置）
+├── locale/           # 插件标题与描述（zh / en）
+└── icon.png          # 插件图标
+```

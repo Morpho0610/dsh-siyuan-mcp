@@ -1,6 +1,6 @@
 {
   "name": "dsh-siyuan-mcp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "SiYuan MCP with editable host/port, API token, delete protection, and a built-in usage guide",

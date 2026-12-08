@@ -21,22 +21,30 @@
    git clone https://github.com/Morpho0610/dsh-siyuan-mcp.git /opt/dsh-plugins/dsh-siyuan-mcp
    ```
 
-2. 在 DSH 里安装并启用（任选其一）：
+2. 安装运行时依赖（本插件不是 npm 发布包，clone 后需自行安装）：
+
+   ```bash
+   cd /opt/dsh-plugins/dsh-siyuan-mcp
+   pnpm install --prod
+   ```
+
+3. 在 DSH 里安装并启用（任选其一）：
    - Web 界面：**插件 → 添加插件**，填绝对路径 `/opt/dsh-plugins/dsh-siyuan-mcp`
    - 命令行：`dsh plugin --profile web add /opt/dsh-plugins/dsh-siyuan-mcp`
 
-3. 打开 **插件 → 思源笔记MCP**，填写服务器 IP / 端口与 API Token，保存。
+4. 打开 **插件 → 思源笔记MCP**，填写服务器 IP / 端口与 API Token，保存。
 
 ## 依赖说明
 
-`package.json` 的 `files` 原本包含 vendored 的 `node_modules`（`@deepseek-ai/schemastery`、`@deepseek-ai/cosmokit`、`@standard-schema/spec`），便于离线运行。本仓库**不提交 `node_modules`**，克隆后需要自行提供这些依赖，例如：
+运行时依赖在 `package.json` 的 `dependencies` 中声明：
 
-```bash
-cd /opt/dsh-plugins/dsh-siyuan-mcp
-npm install --omit=dev @deepseek-ai/schemastery
-```
+| 包 | 用途 |
+|---|---|
+| `@deepseek-ai/schemastery` | 插件 Config 的 schema 校验 |
+| `@deepseek-ai/cosmokit` | schemastery 的运行时依赖 |
+| `@standard-schema/spec` | 类型定义 |
 
-或从任意已安装 DSH 的 profile 目录复制对应包到本插件 `node_modules/` 下。
+安装时执行 `pnpm install --prod`（或 `npm install --omit=dev`）即可，仓库不提交 `node_modules`。
 
 ## 配置项
 

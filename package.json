@@ -1,0 +1,39 @@
+{
+  "name": "dsh-siyuan-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SiYuan MCP with editable host/port, API token, delete protection, and a built-in usage guide",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.png"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "guide.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.png"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
+    }
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "^3.19.0",
+    "@deepseek-ai/cosmokit": "^1.9.0",
+    "@standard-schema/spec": "^1.1.0"
+  }
+}

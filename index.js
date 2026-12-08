@@ -62,7 +62,7 @@ export const Config = z.object({
   forbidDelete: z.boolean().default(false).volatile()
     .description('打开后完全禁止删除；关闭时删除前需要你在对话里二次确认'),
   agentsMd: z.string().default('').volatile()
-    .description('本插件的使用约定（AGENTS.md）：填写后作为系统提示注入，约束模型使用思源工具的行为'),
+    .description('本插件的使用约定（AGENTS.md）：填写后作为系统提示注入，约束模型使用思源工具的行为；与内置思源指南冲突时，一律以本约定为准'),
   guideLevel: z.union([z.const('off'), z.const('brief'), z.const('full')]).default('brief').volatile()
     .description('内置思源使用指南：off 不注入，brief 精简版，full 完整版'),
 })
@@ -141,6 +141,19 @@ export function apply(ctx, config) {
   mount()
   ctx.effect(() => () => { disposeServer?.(); disposeServer = undefined }, 'siyuan-guard: unmount the SiYuan MCP server')
 
+  /** Configured guide level: 'off' | 'brief' | 'full'. */
+  const readGuideLevel = () => {
+    const raw = typeof config.guideLevel === 'string' ? config.guideLevel : config.guideLevel?.get?.()
+    const level = typeof raw === 'string' ? raw : 'brief'
+    return level === 'off' || level === 'full' ? level : 'brief'
+  }
+
+  /** The plugin AGENTS.md text configured by the user, '' when unset. */
+  const readAgentsMd = () => {
+    const raw = typeof config.agentsMd === 'string' ? config.agentsMd : config.agentsMd?.get?.()
+    return typeof raw === 'string' ? raw.trim() : ''
+  }
+
   // Built-in usage guide: keeps the agent fluent in the note model even when
   // the workspace has no copy of the SiYuan user guide.
   ctx.effect(() => ctx.systemPrompt.section({
@@ -148,23 +161,26 @@ export function apply(ctx, config) {
     order: 8900,
     interpolate: false,
     text: () => {
-      const raw = typeof config.guideLevel === 'string' ? config.guideLevel : config.guideLevel?.get?.()
-      const level = typeof raw === 'string' ? raw : 'brief'
+      const level = readGuideLevel()
       if (level === 'off') return ''
       return level === 'full' ? GUIDE : BRIEF
     },
   }), 'siyuan-guard: built-in usage guide')
 
   // The user's AGENTS.md text for this plugin, injected as one prompt section.
+  // It outranks the built-in guide, so when both are injected the section says so
+  // explicitly; the guide stays generic and the user's house rules stay authoritative.
   ctx.effect(() => ctx.systemPrompt.section({
     name: 'siyuan:agents-md',
     order: 9000,
     interpolate: false,
     text: () => {
-      const raw = typeof config.agentsMd === 'string' ? config.agentsMd : config.agentsMd?.get?.()
-      const body = typeof raw === 'string' ? raw.trim() : ''
+      const body = readAgentsMd()
       if (body.length === 0) return ''
-      return `## 思源笔记（SiYuan MCP）使用约定\n\n${body}`
+      const priority = readGuideLevel() === 'off'
+        ? ''
+        : '> ⚠️ 本节的优先级高于上文的内置思源指南；两者冲突时，一律以本节为准。\n\n'
+      return `## 思源笔记（SiYuan MCP）使用约定\n\n${priority}${body}`
     },
   }), 'siyuan-guard: agents.md prompt section')
 

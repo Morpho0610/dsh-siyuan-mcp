@@ -11,7 +11,7 @@
   - 开启「完全禁止删除」：所有删除类调用直接拒绝。
   - 覆盖 `document.delete`、`notebook.remove`、`block.delete`、`database.item_remove`、`asset.clean`、`repo.purge` 等 13 类操作。
 - **使用约定（AGENTS.md）**：配置页可写一段本插件专用约定，作为系统提示注入。当它与内置指南同时注入时，**约定优先**——注入的约定段自带优先级声明，冲突处一律以你的 AGENTS.md 为准。
-- **内置思源指南**：`guide.js` 内置使用规范，三档可选——不开 / 精简版（约 250 tokens）/ 完整版（约 1.2k tokens）。不依赖工作空间里是否有思源用户指南。
+- **内置思源笔记指南**：`guide.js` 内置使用规范，标题右侧有总开关；开启后按下方选择的版本注入——精简版（约 250 tokens）/ 完整版（约 1.2k tokens）。关闭则两者都不注入。不依赖工作空间里是否有思源用户指南。
 
 ## 安装
 
@@ -54,8 +54,9 @@
 | `port` | `6806` | 思源服务端口 |
 | `apiKey` | 空 | 思源 API Token（设置 → 关于 → API token） |
 | `forbidDelete` | `false` | 开=完全禁止删除；关=删除前二次确认 |
-| `agentsMd` | 空 | 本插件使用约定，作为系统提示注入；与内置指南冲突时以它为准 |
-| `guideLevel` | `brief` | 内置思源指南：`off` / `brief` / `full` |
+| `agentsMd` | 空 | 本插件使用约定，作为系统提示注入，可影响笔记生成风格；与内置指南冲突时以它为准 |
+| `guideEnabled` | `true` | 内置思源笔记指南总开关：关=不注入任何指南 |
+| `guideLevel` | `brief` | 指南版本：`brief` 精简版 / `full` 完整版（`off` 仅为兼容旧配置保留） |
 
 仓库中的 `cordis.patch.yml` 只放示例值（`127.0.0.1`、空 Token），安装后请在配置页填写真实值，不要把 Token 提交回仓库。
 

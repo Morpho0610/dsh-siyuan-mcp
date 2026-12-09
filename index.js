@@ -63,8 +63,10 @@ export const Config = z.object({
     .description('打开后完全禁止删除；关闭时删除前需要你在对话里二次确认'),
   agentsMd: z.string().default('').volatile()
     .description('本插件的使用约定（AGENTS.md）：填写后作为系统提示注入，约束模型使用思源工具的行为；与内置思源指南冲突时，一律以本约定为准'),
+  guideEnabled: z.boolean().default(true).volatile()
+    .description('内置思源笔记指南开关：开启后按下方的版本选择注入系统提示；关闭等同不注入'),
   guideLevel: z.union([z.const('off'), z.const('brief'), z.const('full')]).default('brief').volatile()
-    .description('内置思源使用指南：off 不注入，brief 精简版，full 完整版'),
+    .description('内置思源笔记指南版本：brief 精简版（只保留结构与排版规则），full 完整版（含工具用法）；off 仅为兼容旧配置保留，实际请用上面的开关'),
 })
 
 /**
@@ -141,11 +143,20 @@ export function apply(ctx, config) {
   mount()
   ctx.effect(() => () => { disposeServer?.(); disposeServer = undefined }, 'siyuan-guard: unmount the SiYuan MCP server')
 
-  /** Configured guide level: 'off' | 'brief' | 'full'. */
+  /**
+   * Effective guide level: 'off' | 'brief' | 'full'.
+   * The switch decides whether the guide is injected at all; the level only picks
+   * which text. A legacy 'off' value keeps meaning "not injected".
+   */
   const readGuideLevel = () => {
+    const enabled = typeof config.guideEnabled === 'boolean'
+      ? config.guideEnabled
+      : config.guideEnabled?.get?.()
+    if (enabled === false) return 'off'
     const raw = typeof config.guideLevel === 'string' ? config.guideLevel : config.guideLevel?.get?.()
     const level = typeof raw === 'string' ? raw : 'brief'
-    return level === 'off' || level === 'full' ? level : 'brief'
+    if (level === 'off') return 'off'
+    return level === 'full' ? 'full' : 'brief'
   }
 
   /** The plugin AGENTS.md text configured by the user, '' when unset. */

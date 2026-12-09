@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "SiYuan MCP",
-    "description": "Connects SiYuan over MCP: host/port, API token, delete protection, plugin AGENTS.md rules, and a built-in SiYuan guide (off / brief / full)."
+    "description": "Connects SiYuan over MCP: host/port, API token, delete protection, plugin AGENTS.md rules, and a switchable built-in SiYuan guide (brief / full)."
   }
 }

@@ -19,13 +19,12 @@ window.__ModuleLoader__.load({
       keyHint: '粘贴「设置 → 关于 → API token」中的值。已保存的值不回显，重新输入即可更换。',
       keyPlaceholder: 'Token',
       agentsTitle: '插件使用约定（AGENTS.md）',
-      agentsHint: '填写后作为系统提示注入，用来约束模型使用思源工具时的行为；留空不生效。',
-      guideTitle: '内置思源指南',
-      guideHint: '注入系统提示的思源使用规范。精简版只保留影响文档结构与排版的规则；完整版含工具用法。',
-      guideOff: '不开',
+      agentsHint: '填写后作为系统提示注入，可直接影响笔记的生成风格（分节结构、排版格式、命名习惯），也能约束模型使用思源工具的行为；留空不生效。',
+      guideTitle: '内置思源笔记',
+      guideHint: '注入系统提示的思源使用规范。精简版只保留影响文档结构与排版的规则；完整版含工具用法。开关关闭时两者都不注入。',
       guideBrief: '精简版',
       guideFull: '完整版',
-      agentsPlaceholder: '例如：\n- 删除文档前必须先列出受影响的文档并征得我同意\n- 新建文档统一放在「其他」笔记本下',
+      agentsPlaceholder: '例如：\n- 笔记按「准备工作 / Step N / 常见问题 / 参考」四段组织，正文顶层用 ## 分节\n- 代码块必须标注语言，命令挂在列表项下\n- 新建文档统一放在「其他」笔记本下',
       forbidTitle: '完全禁止删除',
       forbidOn: '已开启：所有删除类操作直接拒绝',
       forbidOff: '已关闭：删除前会拦截一次，需要你在对话里确认',
@@ -72,9 +71,9 @@ window.__ModuleLoader__.load({
         minHeight: '120px', resize: 'vertical', lineHeight: 1.5,
       },
       note: { fontSize: '12px', opacity: 0.75, minHeight: '16px', margin: 0 },
-      switch: (on) => ({
+      switch: (on, tone = '#b6413a') => ({
         width: '38px', height: '22px', borderRadius: '11px', border: 'none', padding: '2px',
-        cursor: 'pointer', background: on ? '#b6413a' : 'rgba(127, 127, 127, 0.45)',
+        cursor: 'pointer', background: on ? tone : 'rgba(127, 127, 127, 0.45)',
         display: 'flex', alignItems: 'center', justifyContent: on ? 'flex-end' : 'flex-start',
       }),
       knob: { width: '18px', height: '18px', borderRadius: '50%', background: '#fff' },
@@ -118,7 +117,9 @@ window.__ModuleLoader__.load({
       const baseAgents = typeof value.agentsMd === 'string' ? value.agentsMd : ''
       const agents = draft?.agents ?? baseAgents
       const forbid = value.forbidDelete === true
-      const guideLevel = typeof value.guideLevel === 'string' ? value.guideLevel : 'brief'
+      const guideStored = typeof value.guideLevel === 'string' ? value.guideLevel : 'brief'
+      const guideLevel = guideStored === 'off' ? 'brief' : guideStored
+      const guideEnabled = value.guideEnabled !== false && guideStored !== 'off'
       const disabled = !snapshot.writable || busy !== ''
 
       const edit = (field, next) => {
@@ -144,6 +145,22 @@ window.__ModuleLoader__.load({
         setNote('')
         try {
           const ok = await form.set('guideLevel', next)
+          if (!ok) setNote(text.refused)
+        } catch (error) {
+          setNote(String(error?.message ?? error))
+        } finally {
+          setBusy('')
+        }
+      }
+
+      const toggleGuide = async (next) => {
+        setBusy('guide')
+        setNote('')
+        try {
+          let ok = await form.set('guideEnabled', next)
+          // A legacy 'off' level would keep the guide silent; turn it into the
+          // default level when the switch is switched back on.
+          if (ok && next && guideStored === 'off') ok = await form.set('guideLevel', 'brief')
           if (!ok) setNote(text.refused)
         } catch (error) {
           setNote(String(error?.message ?? error))
@@ -222,14 +239,22 @@ window.__ModuleLoader__.load({
           }),
         ),
         h('div', { style: styles.block },
-          h('p', { style: styles.title }, text.guideTitle),
+          h('div', { style: { ...styles.rowInline, justifyContent: 'space-between' } },
+            h('p', { style: styles.title }, text.guideTitle),
+            h('button', {
+              type: 'button', role: 'switch', 'aria-checked': guideEnabled, 'aria-label': text.guideTitle,
+              disabled, style: styles.switch(guideEnabled, '#2f8f4e'),
+              onClick: () => { void toggleGuide(!guideEnabled) },
+            }, h('span', { style: styles.knob })),
+          ),
           h('p', { style: styles.hint }, text.guideHint),
-          h('div', { style: styles.rowInline },
-            [['off', text.guideOff], ['brief', text.guideBrief], ['full', text.guideFull]].map(([value, label]) =>
+          h('div', { style: { ...styles.rowInline, opacity: guideEnabled ? 1 : 0.45 } },
+            [['brief', text.guideBrief], ['full', text.guideFull]].map(([option, label]) =>
               h('button', {
-                key: value, type: 'button', disabled, 'aria-pressed': guideLevel === value,
-                style: styles.pill(guideLevel === value),
-                onClick: () => { void setGuide(value) },
+                key: option, type: 'button', disabled: disabled || !guideEnabled,
+                'aria-pressed': guideLevel === option,
+                style: styles.pill(guideEnabled && guideLevel === option),
+                onClick: () => { void setGuide(option) },
               }, label)),
           ),
         ),
